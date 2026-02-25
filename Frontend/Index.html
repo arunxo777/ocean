@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FloatChat AI</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    /* --- 🎨 General Styling & Variables --- */
+    :root {
+      --primary-bg: #f0f4f8;
+      --secondary-bg: #ffffff;
+      --accent-color: #0066ff;
+      --accent-color-light: #0052cc;
+      --text-color: #1f2937;
+      --light-text-color: #6b7280;
+      --border-color: #e5e7eb;
+      --shadow-color: rgba(0, 0, 0, 0.05);
+      --bot-message-bg: #f3f4f6;
+      --user-message-bg: #0066ff;
+      --user-message-text: #ffffff;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--primary-bg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: var(--text-color);
+      font-family: "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* --- 🏗️ Main Layout Structure --- */
+    .container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      background: var(--secondary-bg);
+
+      box-shadow: 0 10px 35px var(--shadow-color);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .main-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      overflow: hidden;
+      transition: flex 0.3s ease;
+    }
+
+    .sidebar {
+      width: 380px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border-color);
+      background-color: #f8f9fa;
+      transition: width 0.3s ease, min-width 0.3s ease;
+    }
+
+    /* Full-width left panel: minimized chat */
+    .container.sidebar-minimized .main-content {
+      flex: 1;
+    }
+
+    .container.sidebar-minimized .sidebar {
+      width: 52px;
+      min-width: 52px;
+    }
+
+    .container.sidebar-minimized .sidebar .chat-header h1,
+    .container.sidebar-minimized .sidebar .chat-window,
+    .container.sidebar-minimized .sidebar .suggestion-bar,
+    .container.sidebar-minimized .sidebar .input-area,
+    .container.sidebar-minimized .sidebar .voice-status {
+      display: none !important;
+    }
+
+    .container.sidebar-minimized .sidebar .chat-header {
+      flex-direction: column;
+      justify-content: center;
+      padding: 12px;
+      border-bottom: none;
+    }
+
+    .container.sidebar-minimized .sidebar .chat-header .chat-toggle-btn {
+      margin: 0;
+      transform: none;
+    }
+
+    .container.sidebar-minimized .sidebar .chat-header .chat-icon {
+      margin: 0;
+    }
+
+    .chat-toggle-btn {
+      background: var(--secondary-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      margin-left: auto;
+      color: var(--accent-color);
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .chat-toggle-btn:hover {
+      background: #e5e7eb;
+      color: var(--accent-color-light);
+    }
+
+    .container.sidebar-minimized .sidebar .chat-toggle-btn i.bi-arrows-angle-contract {
+      display: none;
+    }
+
+    .container.sidebar-minimized .sidebar .chat-toggle-btn i.bi-chat-dots {
+      display: inline-block !important;
+    }
+
+    .chat-toggle-btn i.bi-chat-dots {
+      display: none;
+    }
+
+    /* --- 💬 Chat Area --- */
+    .chat-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      background: var(--secondary-bg);
+    }
+
+    .chat-header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0;
+      margin-left: 12px;
+    }
+
+    .chat-window {
+      flex-grow: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Custom Scrollbar */
+    .chat-window::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-window::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .chat-window::-webkit-scrollbar-thumb {
+      background-color: #d1d5db;
+      border-radius: 20px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 12px 18px;
+      border-radius: 20px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .user-message {
+      background-color: var(--user-message-bg);
+      color: var(--user-message-text);
+      align-self: flex-end;
+      border-bottom-right-radius: 5px;
+    }
+
+    .bot-message {
+      background-color: var(--bot-message-bg);
+      color: var(--text-color);
+      align-self: flex-start;
+      border-bottom-left-radius: 5px;
+      border: 1px solid var(--border-color);
+    }
+
+    /* --- 💡 Suggestion & Input Area --- */
+    .suggestion-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 20px;
+      background: #f8f9fa;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .suggestion-bar button {
+      background: var(--secondary-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 9999px;
+      padding: 6px 14px;
+      font-size: 14px;
+      color: #374151;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+
+    .suggestion-bar button:hover {
+      background: #f3f4f6;
+      border-color: #d1d5db;
+      transform: translateY(-1px);
+    }
+
+    .suggestion-bar button:active {
+      transform: scale(0.97);
+    }
+
+    .input-area {
+      display: flex;
+      align-items: center;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border-color);
+      background: var(--secondary-bg);
+    }
+
+    input[type="text"] {
+      flex-grow: 1;
+      padding: 12px 20px;
+      border: 1px solid var(--border-color);
+      border-radius: 24px;
+      font-size: 16px;
+      outline: none;
+      transition: all 0.3s;
+      background-color: #f9fafb;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent-color);
+      background-color: var(--secondary-bg);
+      box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.15);
+    }
+
+    .input-area button {
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      margin-left: 10px;
+      cursor: pointer;
+      font-size: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: all 0.2s ease;
+    }
+
+    .input-area button:hover {
+      background-color: var(--accent-color-light);
+      transform: scale(1.05);
+    }
+
+    .input-area .voice-btn {
+      background-color: #f3f4f6;
+      color: var(--text-color);
+      margin-left: 0;
+      margin-right: 8px;
+    }
+
+    .input-area .voice-btn:hover {
+      background-color: #e5e7eb;
+      color: var(--accent-color);
+    }
+
+    .input-area .voice-btn.listening {
+      background-color: #fee2e2;
+      color: #dc2626;
+      animation: voice-pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes voice-pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.7;
+      }
+    }
+
+    .voice-status {
+      font-size: 12px;
+      color: var(--light-text-color);
+      padding: 4px 20px 8px;
+    }
+
+    /* --- 📊 Visualization Area --- */
+    .info-panel h2 {
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .info-panel p {
+      color: var(--light-text-color);
+      font-size: 15px;
+      margin-top: 0;
+    }
+
+    .fleet-status {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .status-card {
+      background-color: #f9fafb;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .status-card h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--light-text-color);
+    }
+
+    .status-card p {
+      margin: 8px 0 0;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-color);
+    }
+
+    .visualization-area {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      border-radius: 12px;
+      min-height: 0;
+    }
+
+    .chart-section {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: #f9fafb;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      padding: 10px;
+      min-height: 0;
+      position: relative;
+    }
+
+    #plot-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    .plot-placeholder {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+      color: var(--light-text-color);
+      text-align: center;
+      font-size: 15px;
+    }
+
+    /* Modern Toggle Buttons */
+    .toggle-buttons {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 16px;
+      background-color: #e9ecef;
+      border-radius: 20px;
+      padding: 4px;
+      width: fit-content;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .toggle-buttons button {
+      background-color: transparent;
+      color: #495057;
+      border: none;
+      border-radius: 16px;
+      padding: 6px 16px;
+      margin: 0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      height: auto;
+      width: auto;
+    }
+
+    .toggle-buttons button.active {
+      background-color: var(--secondary-bg);
+      color: var(--accent-color);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .toggle-buttons button:not(.active):hover {
+      background-color: #dee2e6;
+    }
+
+    /* Analysis Cards */
+    .analysis-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+      max-height: 300px;
+      overflow-y: auto;
+      transition: max-height 0.3s ease;
+    }
+
+    .analysis-cards.compact {
+      max-height: 200px;
+      font-size: 0.9em;
+    }
+
+    .analysis-cards.expanded {
+      max-height: none;
+    }
+
+    .analysis-card {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .analysis-card h4 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent-color);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .analysis-card .value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-color);
+      margin: 4px 0;
+    }
+
+    .analysis-card .unit {
+      font-size: 12px;
+      color: var(--light-text-color);
+      margin-left: 4px;
+    }
+
+    .analysis-card .range {
+      font-size: 12px;
+      color: var(--light-text-color);
+      margin-top: 4px;
+    }
+
+    .analysis-card .anomaly {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-top: 8px;
+      display: inline-block;
+    }
+
+    .anomaly.positive {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
+
+    .anomaly.negative {
+      background-color: #dbeafe;
+      color: #1e40af;
+    }
+
+    /* News Ticker Ribbon */
+    .ticker-ribbon {
+      width: 100%;
+      background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+      color: white;
+      padding: 8px 0;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      margin-bottom: 16px;
+    }
+
+    .ticker-ribbon::before {
+      content: "🔵 LIVE";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 8px 16px;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      z-index: 2;
+      border-right: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .ticker-content {
+      display: flex;
+      width: max-content;
+      white-space: nowrap;
+      animation: scroll-ticker 60s linear infinite;
+      padding-left: 120px;
+    }
+
+    .ticker-item {
+      display: inline-block;
+      padding: 0 40px;
+      font-size: 13px;
+      font-weight: 500;
+      border-right: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .ticker-item:last-child {
+      border-right: none;
+    }
+
+    .ticker-item .highlight {
+      color: #fbbf24;
+      font-weight: 700;
+    }
+
+    .ticker-item .sensor {
+      color: #34d399;
+    }
+
+    .ticker-item .anomaly {
+      color: #f87171;
+    }
+
+    .ticker-item .depth {
+      color: #a78bfa;
+    }
+
+    @keyframes scroll-ticker {
+      0% {
+        transform: translateX(0);
+      }
+
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+
+    .ticker-content:hover {
+      animation-play-state: paused;
+    }
+
+    /* --- ⚙️ Utilities --- */
+    .spinner {
+      border: 4px solid rgba(0, 0, 0, 0.1);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border-left-color: var(--accent-color);
+      animation: spin 1s linear infinite;
+      display: none;
+      margin: 0 auto;
+    }
+
+    .thinking-message {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      background-color: var(--bot-message-bg);
+      color: var(--text-color);
+      border-radius: 20px;
+      border-bottom-left-radius: 5px;
+      align-self: flex-start;
+      border: 1px solid var(--border-color);
+      max-width: 80%;
+    }
+
+    .thinking-message.active {
+      display: flex;
+    }
+
+    .thinking-message .spinner {
+      display: block;
+      width: 20px;
+      height: 20px;
+      border-width: 3px;
+      margin: 0;
+    }
+
+    .thinking-text {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--accent-color);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    /* --- 📱 Responsive Design --- */
+    @media (max-width: 1024px) {
+      body {
+        height: auto;
+        padding: 1rem;
+      }
+
+      .container {
+        flex-direction: column;
+        height: auto;
+        max-height: none;
+        width: 100%;
+      }
+
+      .main-content,
+      .sidebar {
+        width: 100%;
+        height: 50vh;
+        /* Give each section a height */
+      }
+
+      .sidebar {
+        border-left: none;
+        border-top: 1px solid var(--border-color);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="main-content">
+      <div class="info-panel">
+        <h2>Oceanographic Data Analysis</h2>
+        <p>
+          Comprehensive analysis including marine biology, chemistry, and anomalies.
+        </p>
+      </div>
+      <!-- News Ticker Ribbon -->
+      <div class="ticker-ribbon" id="ticker-ribbon">
+        <div class="ticker-content" id="ticker-content">
+          <!-- Ticker items will be populated by JavaScript -->
+        </div>
+      </div>
+      <div class="visualization-area">
+        <!-- Analysis Summary Cards -->
+        <div class="analysis-cards" id="analysis-cards" style="display: none;">
+          <!-- Cards will be populated by JavaScript -->
+        </div>
+
+        <div class="toggle-buttons" id="toggle-buttons" style="display: none">
+          <button id="btn-map" onclick="toggleView('map')">Map</button>
+          <button id="btn-profile" onclick="toggleView('profile')">
+            Profile
+          </button>
+          <button id="btn-analysis" onclick="toggleView('analysis')">
+            Analysis
+          </button>
+        </div>
+
+        <div class="chart-section">
+          <div id="plot-container">
+            <div class="plot-placeholder">
+              <p>
+                Your visualizations will appear here.<br />Try asking: "Show a
+                map of all floats".
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="chat-header">
+        <span class="chat-icon"><i class="bi bi-robot"></i> </span>
+        <h1>FloatChat AI</h1>
+        <button type="button" class="chat-toggle-btn" id="chat-toggle-btn" title="Minimize chat / Full screen panel">
+          <i class="bi bi-arrows-angle-contract"></i>
+          <i class="bi bi-chat-dots"></i>
+        </button>
+      </div>
+      <div class="chat-window" id="chat-window">
+        <div class="thinking-message" id="thinking-message">
+          <div class="spinner"></div>
+          <span class="thinking-text">Thinking...</span>
+        </div>
+      </div>
+      <div class="suggestion-bar" id="suggestion-bar">
+        <button onclick="useSuggestion('Show a map of all floats')">
+          Show a map of all floats
+        </button>
+        <button onclick="useSuggestion('Show temperature profiles')">
+          Show temperature profiles
+        </button>
+        <button onclick="useSuggestion('Show salinity profiles')">
+          Show salinity profiles
+        </button>
+      </div>
+      <div class="input-area">
+        <button type="button" id="voiceButton" class="voice-btn"
+          title="Speak - your words will appear in the box, then press Send">
+          <i class="bi bi-mic"></i>
+        </button>
+        <input type="text" id="userInput" placeholder="Ask about ARGO float data..."
+          onkeydown="if (event.key === 'Enter') sendMessage()" />
+        <button id="sendButton" onclick="sendMessage()">➤</button>
+      </div>
+      <div class="voice-status" id="voiceStatus"></div>
+    </div>
+  </div>
+
+  <script>
+    const userInput = document.getElementById("userInput");
+    const sendButton = document.getElementById("sendButton");
+    const chatWindow = document.getElementById("chat-window");
+    const plotContainer = document.getElementById("plot-container");
+    const spinner = document.getElementById("spinner");
+    const toggleButtons = document.getElementById("toggle-buttons");
+    const suggestionBar = document.getElementById("suggestion-bar");
+    const chatToggleBtn = document.getElementById("chat-toggle-btn");
+    const container = document.querySelector(".container");
+    const voiceButton = document.getElementById("voiceButton");
+    const voiceStatus = document.getElementById("voiceStatus");
+
+    chatToggleBtn.addEventListener("click", function () {
+      container.classList.toggle("sidebar-minimized");
+    });
+
+    // Voice: listen and show message in input; user presses Send to send
+    // Request mic permission only once (getUserMedia) so browser doesn't ask every time
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognitionAPI) {
+      const recognition = new SpeechRecognitionAPI();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      let micPermissionGranted = false;
+
+      function startListening() {
+        voiceStatus.textContent = "Listening...";
+        voiceButton.classList.add("listening");
+        try {
+          recognition.start();
+        } catch (e) {
+          voiceStatus.textContent = "Could not start. Try again.";
+          voiceButton.classList.remove("listening");
+        }
+      }
+
+      voiceButton.addEventListener("click", () => {
+        if (voiceButton.classList.contains("listening")) {
+          recognition.stop();
+          return;
+        }
+        if (!micPermissionGranted && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          navigator.mediaDevices.getUserMedia({ audio: true })
+            .then((stream) => {
+              stream.getTracks().forEach((t) => t.stop());
+              micPermissionGranted = true;
+              startListening();
+            })
+            .catch(() => {
+              voiceStatus.textContent = "Microphone access is needed for voice input.";
+            });
+        } else {
+          startListening();
+        }
+      });
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        userInput.value = transcript;
+        voiceStatus.textContent = "";
+        voiceButton.classList.remove("listening");
+      };
+
+      recognition.onend = () => {
+        voiceButton.classList.remove("listening");
+        if (voiceStatus.textContent === "Listening...") voiceStatus.textContent = "";
+      };
+
+      recognition.onerror = (event) => {
+        voiceStatus.textContent = "Error: " + (event.error === "no-speech" ? "No speech heard." : event.error);
+        voiceButton.classList.remove("listening");
+      };
+    } else {
+      voiceButton.style.display = "none";
+    }
+
+    let lastApiResponse = null;
+    let lastRenderedMapData = null; // Store the last rendered map data
+
+    window.onload = async () => {
+      appendMessage(
+        "assistant",
+        "Welcome to FloatChat AI! I can help you explore local ARGO float data. Try asking me about temperature, salinity, or float locations."
+      );
+      // Load initial data to show analysis widgets
+      await loadInitialData();
+    };
+
+    async function loadInitialData() {
+      try {
+        const API_BASE_URL = window.location.protocol === 'file:' ? 'http://localhost:8000' : window.location.origin;
+        const response = await fetch(`${API_BASE_URL}/initial-data`);
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        // Store initial data
+        lastApiResponse = data;
+        if (data.map_data && data.map_data.wmo_ids && data.map_data.wmo_ids.length > 0) {
+          lastRenderedMapData = data.map_data;
+          drawMap(data.map_data);
+        }
+
+        // Display analysis cards
+        if (data.profile_data && Object.keys(data.profile_data).length > 0) {
+          displayAnalysisCards(data.profile_data);
+          updateTickerRibbon(data.profile_data);
+          document.getElementById("btn-analysis").style.display = "inline-block";
+          document.getElementById("btn-analysis").classList.add("active");
+          document.getElementById("btn-map").style.display = "inline-block";
+          toggleButtons.style.display = "flex";
+        }
+      } catch (error) {
+        console.error("Error loading initial data:", error);
+      }
+    }
+
+    function speakResponse(text) {
+      if (!window.speechSynthesis) return;
+      const plain = (text || "").replace(/<[^>]*>/g, " ").trim();
+      if (!plain) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(plain);
+      u.rate = 0.95;
+      u.pitch = 1;
+      window.speechSynthesis.speak(u);
+    }
+
+    function appendMessage(sender, text) {
+      const messageDiv = document.createElement("div");
+      messageDiv.classList.add(
+        "message",
+        sender === "user" ? "user-message" : "bot-message"
+      );
+      messageDiv.innerHTML = text.replace(/\n/g, "<br>");
+      chatWindow.appendChild(messageDiv);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+      if (sender === "assistant") speakResponse(text);
+    }
+
+    async function sendMessage() {
+      const query = userInput.value.trim();
+      if (!query) return;
+
+      suggestionBar.style.display = "none";
+
+      appendMessage("user", query);
+      userInput.value = "";
+
+      // Show thinking indicator in chat interface
+      const thinkingMessage = document.getElementById("thinking-message");
+      thinkingMessage.classList.add("active");
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+
+      try {
+        const API_BASE_URL = window.location.protocol === 'file:' ? 'http://localhost:8000' : window.location.origin;
+        const response = await fetch(`${API_BASE_URL}/query`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: query }),
+        });
+
+        if (!response.ok)
+          throw new Error(`HTTP error! status: ${response.status}`);
+
+        lastApiResponse = await response.json();
+
+        appendMessage("assistant", lastApiResponse.text_response);
+        handleVisualization(lastApiResponse);
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        appendMessage("assistant", "Sorry, I encountered an error.");
+      } finally {
+        // Hide thinking indicator from chat
+        const thinkingMessage = document.getElementById("thinking-message");
+        thinkingMessage.classList.remove("active");
+      }
+    }
+
+    function useSuggestion(text) {
+      userInput.value = text;
+      sendMessage();
+    }
+
+    function handleVisualization(data) {
+      const { map_data, profile_data, visualization_type } = data;
+      const hasMapData =
+        map_data && map_data.wmo_ids && map_data.wmo_ids.length > 0;
+      const hasProfileData =
+        profile_data && Object.keys(profile_data).length > 0;
+
+      // Store map data if available (for future use)
+      if (hasMapData) {
+        lastRenderedMapData = map_data;
+      }
+
+      // Display analysis cards if we have profile data
+      if (hasProfileData) {
+        displayAnalysisCards(profile_data);
+      }
+
+      // Always show map button if we have map data (current or previous)
+      const hasAnyMapData = hasMapData || lastRenderedMapData;
+      document.getElementById("btn-map").style.display = hasAnyMapData
+        ? "inline-block"
+        : "none";
+      document.getElementById("btn-profile").style.display = hasProfileData
+        ? "inline-block"
+        : "none";
+      document.getElementById("btn-analysis").style.display = hasProfileData
+        ? "inline-block"
+        : "none";
+
+      // Always show visualization - prefer map if available
+      if (hasMapData || hasProfileData || lastRenderedMapData) {
+        toggleButtons.style.display = "flex";
+      } else {
+        toggleButtons.style.display = "none";
+        plotContainer.innerHTML =
+          '<div class="plot-placeholder"><p>No visualization data to display.</p></div>';
+        return;
+      }
+
+      document
+        .querySelectorAll(".toggle-buttons button")
+        .forEach((btn) => btn.classList.remove("active"));
+
+      // Always show analysis cards if we have profile data
+      if (hasProfileData) {
+        displayAnalysisCards(profile_data);
+        updateTickerRibbon(profile_data);
+      }
+
+      // Rearrange widgets: show plots, keep analysis cards visible but smaller
+      const analysisCards = document.getElementById("analysis-cards");
+      if (hasProfileData && analysisCards && analysisCards.style.display !== "none") {
+        // Make analysis cards compact when plots are shown
+        analysisCards.classList.add("compact");
+        analysisCards.classList.remove("expanded");
+      }
+
+      // Prioritize showing visualizations
+      if (visualization_type === "plot_map" && hasMapData) {
+        document.getElementById("btn-map").classList.add("active");
+        document.getElementById("btn-analysis").classList.remove("active");
+        drawMap(map_data);
+      } else if (visualization_type === "plot_profile" && hasProfileData) {
+        document.getElementById("btn-profile").classList.add("active");
+        document.getElementById("btn-analysis").classList.remove("active");
+        drawProfileChart(profile_data);
+        // Also show map button as alternative view
+        if (hasMapData || lastRenderedMapData) {
+          document.getElementById("btn-map").style.display = "inline-block";
+        }
+      } else {
+        // Fallback: show map if available (current or previous)
+        if (hasMapData) {
+          document.getElementById("btn-map").classList.add("active");
+          document.getElementById("btn-analysis").classList.remove("active");
+          drawMap(map_data);
+        } else if (lastRenderedMapData) {
+          // Use previous map if current query doesn't have map data
+          document.getElementById("btn-map").classList.add("active");
+          document.getElementById("btn-analysis").classList.remove("active");
+          drawMap(lastRenderedMapData);
+        } else if (hasProfileData) {
+          document.getElementById("btn-profile").classList.add("active");
+          document.getElementById("btn-analysis").classList.remove("active");
+          drawProfileChart(profile_data);
+        }
+      }
+    }
+
+    function toggleView(viewType) {
+      document
+        .querySelectorAll(".toggle-buttons button")
+        .forEach((btn) => btn.classList.remove("active"));
+      if (viewType === "map") {
+        document.getElementById("btn-map").classList.add("active");
+        // Use current map data or fallback to last rendered map
+        const mapDataToUse = (lastApiResponse && lastApiResponse.map_data && lastApiResponse.map_data.wmo_ids && lastApiResponse.map_data.wmo_ids.length > 0)
+          ? lastApiResponse.map_data
+          : lastRenderedMapData;
+        if (mapDataToUse) {
+          drawMap(mapDataToUse);
+        }
+        document.getElementById("analysis-cards").style.display = "none";
+      } else if (viewType === "profile" && lastApiResponse && lastApiResponse.profile_data) {
+        document.getElementById("btn-profile").classList.add("active");
+        drawProfileChart(lastApiResponse.profile_data);
+        document.getElementById("analysis-cards").style.display = "none";
+      } else if (viewType === "analysis" && lastApiResponse && lastApiResponse.profile_data) {
+        document.getElementById("btn-analysis").classList.add("active");
+        displayAnalysisCards(lastApiResponse.profile_data);
+        // Expand analysis cards when analysis view is selected
+        const analysisCards = document.getElementById("analysis-cards");
+        if (analysisCards) {
+          analysisCards.classList.remove("compact");
+          analysisCards.classList.add("expanded");
+        }
+        plotContainer.innerHTML = '<div class="plot-placeholder"><p>Analysis cards displayed above. Switch to Map or Profile for visualizations.</p></div>';
+      }
+    }
+
+    function displayAnalysisCards(profileData) {
+      const cardsContainer = document.getElementById("analysis-cards");
+      cardsContainer.innerHTML = "";
+      cardsContainer.style.display = "grid";
+      cardsContainer.classList.remove("compact", "expanded");
+
+      // Use Set to track displayed floats to avoid duplicates
+      const displayedFloats = new Set();
+
+      for (const [wmo_id, data] of Object.entries(profileData)) {
+        // Skip if we've already displayed this float
+        if (displayedFloats.has(wmo_id)) {
+          continue;
+        }
+        displayedFloats.add(wmo_id);
+        // Temperature Card
+        if (data.temp) {
+          const tempCard = createAnalysisCard(
+            `Temperature (Float ${wmo_id})`,
+            data.temp.mean.toFixed(2),
+            "°C",
+            `Range: ${data.temp.min.toFixed(2)} - ${data.temp.max.toFixed(2)}°C`,
+            data.temp_anomaly
+          );
+          cardsContainer.appendChild(tempCard);
+        }
+
+        // Salinity Card
+        if (data.sal) {
+          const salCard = createAnalysisCard(
+            `Salinity (Float ${wmo_id})`,
+            data.sal.mean.toFixed(2),
+            "PSU",
+            `Range: ${data.sal.min.toFixed(2)} - ${data.sal.max.toFixed(2)} PSU`,
+            data.sal_anomaly
+          );
+          cardsContainer.appendChild(salCard);
+        }
+
+        // Dissolved Oxygen Card (Marine Biology)
+        if (data.doxy) {
+          const doxyCard = createAnalysisCard(
+            `Dissolved Oxygen (Float ${wmo_id})`,
+            data.doxy.mean.toFixed(2),
+            "μmol/kg",
+            `Range: ${data.doxy.min.toFixed(2)} - ${data.doxy.max.toFixed(2)} μmol/kg`,
+            null,
+            "Marine Biology Indicator"
+          );
+          cardsContainer.appendChild(doxyCard);
+        }
+
+        // Chlorophyll Card (Marine Biology)
+        if (data.chla) {
+          const chlaCard = createAnalysisCard(
+            `Chlorophyll-a (Float ${wmo_id})`,
+            data.chla.mean.toFixed(4),
+            "mg/m³",
+            `Max: ${data.chla.max.toFixed(4)} mg/m³`,
+            null,
+            "Marine Biology Indicator"
+          );
+          cardsContainer.appendChild(chlaCard);
+        }
+
+        // Nitrate Card (Chemical Parameter)
+        if (data.nitrate) {
+          const nitrateCard = createAnalysisCard(
+            `Nitrate (Float ${wmo_id})`,
+            data.nitrate.mean.toFixed(2),
+            "μmol/kg",
+            `Max: ${data.nitrate.max.toFixed(2)} μmol/kg`,
+            null,
+            "Chemical Parameter"
+          );
+          cardsContainer.appendChild(nitrateCard);
+        }
+
+        // pH Card (Chemical Parameter)
+        if (data.ph) {
+          const phCard = createAnalysisCard(
+            `pH (Float ${wmo_id})`,
+            data.ph.mean.toFixed(2),
+            "",
+            `Range: ${data.ph.min.toFixed(2)} - ${data.ph.max.toFixed(2)}`,
+            null,
+            "Chemical Parameter"
+          );
+          cardsContainer.appendChild(phCard);
+        }
+      }
+    }
+
+    function createAnalysisCard(title, value, unit, range, anomaly, category) {
+      const card = document.createElement("div");
+      card.className = "analysis-card";
+
+      let html = `<h4>${title}</h4>`;
+      if (category) {
+        html += `<div style="font-size: 10px; color: #6b7280; margin-bottom: 4px;">${category}</div>`;
+      }
+      html += `<div class="value">${value}<span class="unit">${unit}</span></div>`;
+      if (range) {
+        html += `<div class="range">${range}</div>`;
+      }
+      if (anomaly) {
+        const maxAnomaly = Math.max(Math.abs(anomaly.max_positive), Math.abs(anomaly.max_negative));
+        if (maxAnomaly > 0.1) {
+          const anomalyClass = anomaly.max_positive > Math.abs(anomaly.max_negative) ? "positive" : "negative";
+          html += `<div class="anomaly ${anomalyClass}">Anomaly: ${anomaly.max_positive > 0 ? '+' : ''}${anomaly.max_positive.toFixed(2)} / ${anomaly.max_negative.toFixed(2)}</div>`;
+        }
+      }
+
+      card.innerHTML = html;
+      return card;
+    }
+
+    function updateTickerRibbon(profileData) {
+      const tickerContent = document.getElementById("ticker-content");
+      tickerContent.innerHTML = "";
+
+      const tickerItems = [];
+
+      for (const [wmo_id, data] of Object.entries(profileData)) {
+        // Temperature anomaly info
+        if (data.temp_anomaly) {
+          const maxAnomaly = Math.max(Math.abs(data.temp_anomaly.max_positive), Math.abs(data.temp_anomaly.max_negative));
+          if (maxAnomaly > 0.1) {
+            const maxAnomalyValue = maxAnomaly === Math.abs(data.temp_anomaly.max_positive)
+              ? data.temp_anomaly.max_positive
+              : data.temp_anomaly.max_negative;
+            const depthIndex = data.temp_anomaly.values.indexOf(maxAnomalyValue);
+            const depth = depthIndex >= 0 && data.temp_anomaly.pressure && data.temp_anomaly.pressure[depthIndex] !== undefined
+              ? Math.round(data.temp_anomaly.pressure[depthIndex])
+              : "N/A";
+            tickerItems.push(
+              `Float <span class="highlight">${wmo_id}</span>: Temp Anomaly <span class="anomaly">${data.temp_anomaly.max_positive > 0 ? '+' : ''}${data.temp_anomaly.max_positive.toFixed(2)}°C</span> at <span class="depth">${depth}m</span> | Sensor: <span class="sensor">Temperature</span>`
+            );
+          }
+        }
+
+        // Salinity anomaly info
+        if (data.sal_anomaly) {
+          const maxAnomaly = Math.max(Math.abs(data.sal_anomaly.max_positive), Math.abs(data.sal_anomaly.max_negative));
+          if (maxAnomaly > 0.1) {
+            const maxAnomalyValue = maxAnomaly === Math.abs(data.sal_anomaly.max_positive)
+              ? data.sal_anomaly.max_positive
+              : data.sal_anomaly.max_negative;
+            const depthIndex = data.sal_anomaly.values.indexOf(maxAnomalyValue);
+            const depth = depthIndex >= 0 && data.sal_anomaly.pressure && data.sal_anomaly.pressure[depthIndex] !== undefined
+              ? Math.round(data.sal_anomaly.pressure[depthIndex])
+              : "N/A";
+            tickerItems.push(
+              `Float <span class="highlight">${wmo_id}</span>: Salinity Anomaly <span class="anomaly">${data.sal_anomaly.max_positive > 0 ? '+' : ''}${data.sal_anomaly.max_positive.toFixed(2)} PSU</span> at <span class="depth">${depth}m</span> | Sensor: <span class="sensor">Salinity</span>`
+            );
+          }
+        }
+
+        // Sensor information
+        const sensors = [];
+        if (data.temp) sensors.push("Temperature");
+        if (data.sal) sensors.push("Salinity");
+        if (data.doxy) sensors.push("Dissolved Oxygen");
+        if (data.chla) sensors.push("Chlorophyll-a");
+        if (data.nitrate) sensors.push("Nitrate");
+        if (data.ph) sensors.push("pH");
+
+        if (sensors.length > 0) {
+          let maxDepth = "N/A";
+          if (data.temp && data.temp.pressure && data.temp.pressure.length > 0) {
+            maxDepth = Math.round(Math.max(...data.temp.pressure));
+          } else if (data.sal && data.sal.pressure && data.sal.pressure.length > 0) {
+            maxDepth = Math.round(Math.max(...data.sal.pressure));
+          }
+          tickerItems.push(
+            `Float <span class="highlight">${wmo_id}</span>: Active Sensors <span class="sensor">${sensors.join(", ")}</span> | Max Depth: <span class="depth">${maxDepth}m</span>`
+          );
+        }
+      }
+
+      // If no items, show default message
+      if (tickerItems.length === 0) {
+        tickerItems.push(`Monitoring ARGO floats for oceanographic data and anomalies...`);
+      }
+
+      // Duplicate items for seamless loop across variable screen widths
+      // Multiply 4 times to ensure enough length
+      const allItems = [...tickerItems, ...tickerItems, ...tickerItems, ...tickerItems];
+
+      allItems.forEach(item => {
+        const tickerItem = document.createElement("div");
+        tickerItem.className = "ticker-item";
+        tickerItem.innerHTML = item;
+        tickerContent.appendChild(tickerItem);
+      });
+    }
+
+    function drawMap(mapData) {
+      // Use previous map if current is empty
+      if (!mapData || !mapData.wmo_ids || mapData.wmo_ids.length === 0) {
+        if (lastRenderedMapData && lastRenderedMapData.wmo_ids && lastRenderedMapData.wmo_ids.length > 0) {
+          mapData = lastRenderedMapData;
+        } else {
+          plotContainer.innerHTML =
+            '<div class="plot-placeholder"><p>No location data available.</p></div>';
+          return;
+        }
+      }
+
+      // Store the map data for future use
+      lastRenderedMapData = mapData;
+
+      plotContainer.innerHTML = "";
+      const data = [
+        {
+          type: "scattergeo",
+          lon: mapData.lon,
+          lat: mapData.lat,
+          text: mapData.wmo_ids.map((id) => `Float ID: ${id}`),
+          mode: "markers",
+          marker: {
+            size: 8,
+            color: "#0066ff",
+            line: { width: 1, color: "#ffffff" },
+          },
+        },
+      ];
+      const layout = {
+        title: "ARGO Float Locations",
+        geo: {
+          projection: { type: "natural earth" },
+          showland: true,
+          landcolor: "#e0e0e0",
+          bgcolor: "rgba(0,0,0,0)",
+        },
+        margin: { l: 0, r: 0, t: 40, b: 0 },
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+      };
+      Plotly.newPlot("plot-container", data, layout, {
+        responsive: true,
+        displayModeBar: false,
+      });
+    }
+
+    function drawProfileChart(profileData) {
+      if (!profileData || Object.keys(profileData).length === 0) {
+        plotContainer.innerHTML =
+          '<div class="plot-placeholder"><p>No profile data available.</p></div>';
+        return;
+      }
+      plotContainer.innerHTML = "";
+      const traces = [];
+      let yAxisTitle = "Pressure (dbar) ≈ Depth (m)";
+      let xAxisTitle = "";
+
+      for (const [wmo_id, data] of Object.entries(profileData)) {
+        if (data.temp) {
+          xAxisTitle = "Temperature (°C)";
+          traces.push({
+            x: data.temp.values,
+            y: data.temp.pressure,
+            mode: "lines",
+            type: "scatter",
+            name: `Temp ${wmo_id}`,
+            line: { color: "#d62728" },
+          });
+        }
+        if (data.sal) {
+          xAxisTitle = "Salinity (PSU)";
+          traces.push({
+            x: data.sal.values,
+            y: data.sal.pressure,
+            mode: "lines",
+            type: "scatter",
+            name: `Salinity ${wmo_id}`,
+            line: { color: "#1f77b4" },
+          });
+        }
+      }
+
+      const layout = {
+        title: "ARGO Float Profile",
+        xaxis: { title: xAxisTitle, gridcolor: "#e5e7eb" },
+        yaxis: {
+          title: yAxisTitle,
+          autorange: "reversed",
+          gridcolor: "#e5e7eb",
+        },
+        margin: { l: 60, r: 20, t: 40, b: 50 },
+        showlegend: true,
+        legend: { x: 1, xanchor: "right", y: 1 },
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+      };
+      Plotly.newPlot("plot-container", traces, layout, {
+        responsive: true,
+        displayModeBar: false,
+      });
+    }
+  </script>
+</body>
+
+</html>

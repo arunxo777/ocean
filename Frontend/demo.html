@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice to Text</title>
+</head>
+<body>
+    <h2>Speak to the Raspberry Pi</h2>
+    <button id="start-btn">Start Listening</button>
+    <p><strong>Transcription:</strong> <span id="output">Waiting for voice...</span></p>
+
+    <script>
+        const startBtn = document.getElementById('start-btn');
+        const output = document.getElementById('output');
+
+        // Check if browser supports Web Speech API
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (SpeechRecognition) {
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false; // Stop after one sentence
+            recognition.interimResults = false; // Only show final results
+
+            startBtn.addEventListener('click', () => {
+                recognition.start();
+                output.textContent = "Listening...";
+            });
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                output.textContent = transcript;
+            };
+
+            recognition.onerror = (event) => {
+                output.textContent = "Error occurred in recognition: " + event.error;
+            };
+        } else {
+            output.textContent = "Your browser does not support Speech Recognition.";
+        }
+    </script>
+</body>
+</html>
